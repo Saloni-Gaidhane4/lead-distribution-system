@@ -22,16 +22,20 @@ const mappings = {
 };
 
 async function main() {
-  const providers = {};
+  const providers = new Map();
 
   for (let i = 1; i <= 8; i++) {
-    providers[i] = await prisma.provider.findUnique({
-      where: { email: `provider${i}@example.com` },
+    const email = `provider${i}@example.com`;
+    const provider = await prisma.provider.upsert({
+      where: { email },
+      update: {},
+      create: {
+        name: `Provider ${i}`,
+        email,
+        role: i === 1 ? "ADMIN" : "PROVIDER",
+      },
     });
-
-    if (!providers[i]) {
-      throw new Error(`Provider ${i} not found`);
-    }
+    providers.set(i, provider);
   }
 
   for (const serviceName of services) {
@@ -45,22 +49,25 @@ async function main() {
       await prisma.providerService.upsert({
         where: {
           providerId_serviceId: {
-            providerId: providers[providerNumber].id,
+            providerId: providers.get(providerNumber).id,
             serviceId: service.id,
           },
         },
         update: {},
         create: {
-          providerId: providers[providerNumber].id,
+          providerId: providers.get(providerNumber).id,
           serviceId: service.id,
         },
       });
     }
   }
 
-  console.log("3 services and provider mappings created successfully!");
+  console.log("Seeded 3 services, 8 providers, and their service mappings.");
 }
 
 main()
-  .catch(console.error)
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
   .finally(() => prisma.$disconnect());

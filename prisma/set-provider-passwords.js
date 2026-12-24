@@ -25,13 +25,17 @@ async function main() {
     select: { id: true, email: true },
   });
 
+  if (!providers.some((provider) => provider.email === "provider1@example.com")) {
+    throw new Error("Run npm run prisma:seed before setting provider passwords.");
+  }
+
   await prisma.$transaction(
-    providers.map((provider, index) =>
+    providers.map((provider) =>
       prisma.provider.update({
         where: { id: provider.id },
         data: {
           passwordHash,
-          ...(index === 0 ? { role: "ADMIN" } : {}),
+          ...(provider.email === "provider1@example.com" ? { role: "ADMIN" } : {}),
         },
       })
     )

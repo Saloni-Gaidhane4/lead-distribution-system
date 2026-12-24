@@ -12,6 +12,7 @@
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
+    "prisma:seed": "tsx prisma/seed.js",
     "prisma:seed-passwords": "tsx prisma/set-provider-passwords.js",
     "provider-passwords": "tsx prisma/set-provider-passwords.js"
   },

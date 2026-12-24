@@ -39,15 +39,21 @@ Copy `.env.example` to `.env.local` for local development:
 
 ```bash
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
+DIRECT_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
 SESSION_SECRET="replace-with-a-long-random-secret"
 PROVIDER_BOOTSTRAP_PASSWORD="replace-with-a-password-at-least-12-characters"
 ```
+
+For Neon, set `DATABASE_URL` to the pooled connection string for app traffic and
+`DIRECT_URL` to the direct connection string for Prisma migrations. `DIRECT_URL`
+is optional for local databases that don't provide separate endpoints.
 
 Generate and deploy the database schema:
 
 ```bash
 npm run prisma:generate
 npm run prisma:migrate
+npm run prisma:seed
 npm run prisma:seed-passwords
 npm test
 npm run lint
@@ -62,12 +68,14 @@ role and applies `PROVIDER_BOOTSTRAP_PASSWORD` to all provider accounts.
 For a Vercel deployment:
 
 1. Import the repository as a Next.js project.
-2. Configure `DATABASE_URL`, `SESSION_SECRET`, and
+2. Configure `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET`, and
    `PROVIDER_BOOTSTRAP_PASSWORD` as environment variables.
 3. Set the build command to `npm run build`.
 4. Run `npm run prisma:migrate` once against the hosted database.
-5. Run `npm run prisma:seed-passwords` once to initialize provider passwords.
-6. Verify `/api/health` returns a successful response.
+5. Run `npm run prisma:seed` once to create the initial services, providers, and
+   service mappings.
+6. Run `npm run prisma:seed-passwords` once to initialize provider passwords.
+7. Verify `/api/health` returns a successful response.
 
 Do not commit real database credentials or session secrets. Use
 environment-specific secret storage in the hosting provider.
@@ -158,6 +166,7 @@ creates or updates lead assignments.
 npm install
 npx prisma generate
 npx prisma migrate deploy
+npm run prisma:seed
 npm run provider-passwords
 npm run dev
 ```

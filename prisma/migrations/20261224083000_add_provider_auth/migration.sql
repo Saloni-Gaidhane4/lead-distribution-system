@@ -1,0 +1,5 @@
+CREATE TYPE "ProviderRole" AS ENUM ('PROVIDER', 'ADMIN');
+
+ALTER TABLE "Provider"
+ADD COLUMN "passwordHash" TEXT,
+ADD COLUMN "role" "ProviderRole" NOT NULL DEFAULT 'PROVIDER';

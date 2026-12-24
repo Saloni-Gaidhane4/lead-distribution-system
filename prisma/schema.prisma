@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ServiceType {
+  HOME_SHIFTING
+  OFFICE_RELOCATION
+  VEHICLE_TRANSPORTATION
+}
+
+enum LeadStatus {
+  PENDING
+  ASSIGNED
+  COMPLETED
+}
+
+enum ProviderRole {
+  PROVIDER
+  ADMIN
+}
+
+enum LeadAssignmentStatus {
+  PENDING
+  ACCEPTED
+  COMPLETED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentEventType {
+  SUBSCRIPTION_REQUESTED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  DUPLICATE_WEBHOOK
+  INVALID_SIGNATURE
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  name      String
+  mobile    String
+  email     String
+  createdAt DateTime @default(now())
+
+  leads Lead[]
+
+  @@unique([mobile])
+}
+
+model Service {
+  id        String      @id @default(uuid())
+  name      ServiceType @unique
+  createdAt DateTime    @default(now())
+
+  providers ProviderService[]
+  leads     Lead[]
+}
+
+model Provider {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String?
+  role         ProviderRole @default(PROVIDER)
+  isActive     Boolean  @default(true)
+  subscriptionActive Boolean @default(true)
+  monthlyQuota Int      @default(10)
+  createdAt    DateTime @default(now())
+
+  services     ProviderService[]
+  assignments  LeadAssignment[]
+  monthlyUsage ProviderMonthlyUsage[]
+  notificationLogs NotificationLog[]
+  subscriptionPayments Payment[]
+}
+
+model ProviderService {
+  id         String @id @default(uuid())
+  providerId String
+  serviceId  String
+
+  provider Provider @relation(fields: [providerId], references: [id])
+  service  Service  @relation(fields: [serviceId], references: [id])
+
+  @@unique([providerId, serviceId])
+}
+
+model Lead {
+  id          String     @id @default(uuid())
+  customerId  String
+  serviceId   String
+  pickup      String
+  destination String
+  description String?
+  status      LeadStatus @default(PENDING)
+  allocationReason String?
+  allocationAttemptedAt DateTime?
+  createdAt   DateTime   @default(now())
+
+  customer    Customer         @relation(fields: [customerId], references: [id])
+  service     Service          @relation(fields: [serviceId], references: [id])
+  assignments LeadAssignment[]
+  notificationLogs NotificationLog[]
+  payments Payment[]
+
+  @@unique([customerId, serviceId])
+}
+
+model NotificationLog {
+  id         String             @id @default(uuid())
+  leadId     String?
+  providerId String?
+  channel    NotificationChannel
+  recipient  String
+  subject    String?
+  body       String
+  status     NotificationStatus @default(PENDING)
+  externalId String?
+  error      String?
+  createdAt  DateTime           @default(now())
+
+  lead     Lead?     @relation(fields: [leadId], references: [id])
+  provider Provider? @relation(fields: [providerId], references: [id])
+}
+
+model Payment {
+  id                 String        @id @default(uuid())
+  leadId             String?
+  providerId         String?
+  isSubscription     Boolean       @default(false)
+  amount             Int
+  currency           String        @default("INR")
+  status             PaymentStatus @default(CREATED)
+  razorpayOrderId    String        @unique
+  razorpayPaymentId  String?
+  razorpaySignature  String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  lead Lead? @relation(fields: [leadId], references: [id])
+  provider Provider? @relation(fields: [providerId], references: [id])
+}
+
+model PaymentEvent {
+  id        String           @id @default(uuid())
+  eventKey  String           @unique
+  eventType PaymentEventType
+  paymentId String?
+  providerId String?
+  payload   Json
+  createdAt DateTime         @default(now())
+}
+
+model LeadAssignment {
+  id         String               @id @default(uuid())
+  leadId     String
+  providerId String
+  status     LeadAssignmentStatus @default(PENDING)
+  assignedAt DateTime             @default(now())
+
+  lead     Lead     @relation(fields: [leadId], references: [id])
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@unique([leadId, providerId])
+}
+
+model AllocationCursor {
+  id        String      @id @default(uuid())
+  service   ServiceType @unique
+  lastIndex Int         @default(-1)
+  updatedAt DateTime    @updatedAt
+}
+
+model ProviderMonthlyUsage {
+  id         String @id @default(uuid())
+  providerId String
+  month      Int
+  year       Int
+  leadCount  Int    @default(0)
+
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@unique([providerId, month, year])
+}
